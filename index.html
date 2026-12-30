@@ -833,7 +833,7 @@ async function saveEdit() {
       transaction: $('pDeal').value,
       city: $('pCity').value.trim(),
       neighborhood: $('pQuartier').value.trim(),
-      location_enabled: $('pLocationEnabled').checked && Number.isFinite(Number(window.maisonFacileLocation?.latitude ?? current.latitude)) && Number.isFinite(Number(window.maisonFacileLocation?.longitude ?? current.longitude)),
+      location_enabled: $('pLocationEnabled').checked && (window.maisonFacileLocation?.latitude ?? current.latitude) != null && (window.maisonFacileLocation?.longitude ?? current.longitude) != null && Number.isFinite(Number(window.maisonFacileLocation?.latitude ?? current.latitude)) && Number.isFinite(Number(window.maisonFacileLocation?.longitude ?? current.longitude)),
       latitude: $('pLocationEnabled').checked ? (window.maisonFacileLocation?.latitude ?? current.latitude ?? null) : null,
       longitude: $('pLocationEnabled').checked ? (window.maisonFacileLocation?.longitude ?? current.longitude ?? null) : null,
       price: Number($('pPrice').value),
