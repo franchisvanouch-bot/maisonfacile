@@ -658,7 +658,7 @@ async function openDetail(id) {
     <h3 style="margin:6px 0">${esc(l.title)}</h3>
     <p style="line-height:1.5">${esc(l.description)}</p>
     <p><strong>Propriétaire :</strong> ${esc(l.owner_name)}</p>
-    ${l.location_enabled && Number.isFinite(Number(l.latitude)) && Number.isFinite(Number(l.longitude)) ? (() => { const lat=Number(l.latitude), lon=Number(l.longitude), d=0.004; const bbox=[lon-d,lat-d,lon+d,lat+d].join('%2C'); const mapUrl='https://www.openstreetmap.org/export/embed.html?bbox='+bbox+'&layer=mapnik&marker='+lat+'%2C'+lon; const directions='https://www.google.com/maps/dir/?api=1&destination='+lat+'%2C'+lon; return '<section style="margin:16px 0"><h3>Localisation du logement</h3><iframe title="Carte du logement" src="'+mapUrl+'" width="100%" height="230" style="border:0;border-radius:12px" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><a class="btn light" href="'+directions+'" target="_blank" rel="noopener">Ouvrir l’itinéraire dans Google Maps</a></section>'; })() : ''}
+    ${l.location_enabled && l.latitude != null && l.longitude != null && Number.isFinite(Number(l.latitude)) && Number.isFinite(Number(l.longitude)) ? (() => { const lat=Number(l.latitude), lon=Number(l.longitude), d=0.004; const bbox=[lon-d,lat-d,lon+d,lat+d].join('%2C'); const mapUrl='https://www.openstreetmap.org/export/embed.html?bbox='+bbox+'&layer=mapnik&marker='+lat+'%2C'+lon; const directions='https://www.google.com/maps/dir/?api=1&destination='+lat+'%2C'+lon; return '<section style="margin:16px 0"><h3>Localisation du logement</h3><iframe title="Carte du logement" src="'+mapUrl+'" width="100%" height="230" style="border:0;border-radius:12px" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><a class="btn light" href="'+directions+'" target="_blank" rel="noopener">Ouvrir l’itinéraire dans Google Maps</a></section>'; })() : ''}
     <div class="actions">
       <a class="btn" href="tel:+${tel}">📞 Appeler ${esc(l.call_phone)}</a>
       ${l.whatsapp || l.call_phone ? `<a class="btn light" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${waText}">WhatsApp</a>` : ''}
@@ -730,6 +730,7 @@ function editListing() {
   const l = current;
   if (!me || me.id !== l.owner_id) return;
   editingId = l.id;
+  window.maisonFacileLocation = null;
   hideM('detailModal');
   $('pTitle').value = l.title;
   $('pType').value = l.listing_type;
