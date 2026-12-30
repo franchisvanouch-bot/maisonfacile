@@ -232,6 +232,12 @@ input,select,textarea{border-radius:6px}
       <input id="pCity" value="Brazzaville" list="cities" required>
       <datalist id="cities"><option>Brazzaville</option><option>Pointe-Noire</option><option>Dolisie</option><option>Nkayi</option><option>Ouesso</option><option>Oyo</option><option>Madingou</option><option>Mossendjo</option><option>Kinkala</option><option>Impfondo</option><option>Sibiti</option></datalist></div>
     <div><label class="l" for="pQuartier">Quartier</label><input id="pQuartier" required placeholder="Ex. : Talangaï"></div>
+    <div class="full" style="border:1px solid var(--line);border-radius:12px;padding:12px">
+      <label style="display:flex;align-items:center;gap:9px;font-weight:700"><input id="pLocationEnabled" type="checkbox" style="width:auto"> Partager la localisation exacte du logement</label>
+      <p class="hint" style="margin:7px 0">Activez cette option uniquement avec l'accord du propriétaire. Le GPS doit être utilisé depuis le logement.</p>
+      <button class="btn light" id="pGetLocation" type="button">⌖ Obtenir la position GPS</button>
+      <div class="hint" id="pLocationStatus" aria-live="polite">Aucune position enregistrée.</div>
+    </div>
     <div><label class="l" for="pPrice">Loyer mensuel (FCFA)</label><input id="pPrice" type="number" min="1" required></div>
     <div><label class="l" for="pOwner">Votre nom</label><input id="pOwner" required></div>
     <div><label class="l" for="pCall">Numéro à appeler (+242…)</label><input id="pCall" required placeholder="+242061234567"></div>
@@ -652,6 +658,7 @@ async function openDetail(id) {
     <h3 style="margin:6px 0">${esc(l.title)}</h3>
     <p style="line-height:1.5">${esc(l.description)}</p>
     <p><strong>Propriétaire :</strong> ${esc(l.owner_name)}</p>
+    ${l.location_enabled && l.latitude != null && l.longitude != null && Number.isFinite(Number(l.latitude)) && Number.isFinite(Number(l.longitude)) ? (() => { const lat=Number(l.latitude), lon=Number(l.longitude), d=0.004; const bbox=[lon-d,lat-d,lon+d,lat+d].join('%2C'); const mapUrl='https://www.openstreetmap.org/export/embed.html?bbox='+bbox+'&layer=mapnik&marker='+lat+'%2C'+lon; const directions='https://www.google.com/maps/dir/?api=1&destination='+lat+'%2C'+lon; return '<section style="margin:16px 0"><h3>Localisation du logement</h3><iframe title="Carte du logement" src="'+mapUrl+'" width="100%" height="230" style="border:0;border-radius:12px" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><a class="btn light" href="'+directions+'" target="_blank" rel="noopener">Ouvrir l’itinéraire dans Google Maps</a></section>'; })() : ''}
     <div class="actions">
       <a class="btn" href="tel:+${tel}">📞 Appeler ${esc(l.call_phone)}</a>
       ${l.whatsapp || l.call_phone ? `<a class="btn light" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${waText}">WhatsApp</a>` : ''}
@@ -683,11 +690,36 @@ async function reportListing(id) {
   toast(error ? 'Signalement impossible.' : "Merci. L'annonce sera examinée.");
 }
 
+/* ---------- Géolocalisation des logements ---------- */
+window.maisonFacileLocation = null;
+$('pGetLocation').addEventListener('click', () => {
+  if (!navigator.geolocation) { toast('La géolocalisation GPS n’est pas disponible sur cet appareil.'); return; }
+  $('pLocationStatus').textContent = 'Recherche de la position GPS…';
+  navigator.geolocation.getCurrentPosition(pos => {
+    window.maisonFacileLocation = { latitude: Number(pos.coords.latitude.toFixed(7)), longitude: Number(pos.coords.longitude.toFixed(7)) };
+    $('pLocationEnabled').checked = true;
+    $('pLocationStatus').textContent = 'Position obtenue : ' + window.maisonFacileLocation.latitude.toFixed(5) + ', ' + window.maisonFacileLocation.longitude.toFixed(5);
+  }, err => {
+    $('pLocationStatus').textContent = err.code === 1 ? 'Autorisation GPS refusée. Autorisez la localisation dans les réglages du navigateur.' : 'Position GPS indisponible. Réessayez depuis le logement.';
+    toast('Impossible de récupérer la position GPS.');
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+});
+$('pLocationEnabled').addEventListener('change', e => {
+  if (!e.target.checked) {
+    window.maisonFacileLocation = null;
+    $('pLocationStatus').textContent = 'Localisation désactivée : aucune coordonnée ne sera publiée.';
+  } else if (!window.maisonFacileLocation) {
+    $('pLocationStatus').textContent = 'Appuyez sur « Obtenir la position GPS » pour enregistrer la position.';
+  }
+});
+
 /* ---------- Publier et modifier ---------- */
 function openPublish() {
   if (!me) { openAuth(); toast('Créez un compte ou connectez-vous pour publier.'); return; }
   editingId = null;
   $('pubForm').reset();
+  window.maisonFacileLocation = null;
+  $('pLocationStatus').textContent = 'Aucune position enregistrée.';
   $('pCity').value = 'Brazzaville';
   $('pFiles').required = true;
   $('pubSubmit').textContent = "Publier l'annonce";
@@ -698,6 +730,7 @@ function editListing() {
   const l = current;
   if (!me || me.id !== l.owner_id) return;
   editingId = l.id;
+  window.maisonFacileLocation = null;
   hideM('detailModal');
   $('pTitle').value = l.title;
   $('pType').value = l.listing_type;
@@ -705,6 +738,8 @@ function editListing() {
   $('pRooms').value = l.rooms || '';
   $('pCity').value = l.city;
   $('pQuartier').value = l.neighborhood;
+  $('pLocationEnabled').checked = !!l.location_enabled && Number.isFinite(Number(l.latitude)) && Number.isFinite(Number(l.longitude));
+  $('pLocationStatus').textContent = $('pLocationEnabled').checked ? 'Position GPS enregistrée : ' + Number(l.latitude).toFixed(5) + ', ' + Number(l.longitude).toFixed(5) : 'Aucune position enregistrée.';
   $('pPrice').value = l.price;
   $('pOwner').value = l.owner_name;
   $('pCall').value = l.call_phone;
@@ -749,6 +784,9 @@ $('pubForm').onsubmit = async e => {
       transaction: $('pDeal').value,
       city: $('pCity').value.trim(),
       neighborhood: $('pQuartier').value.trim(),
+      location_enabled: $('pLocationEnabled').checked && Number.isFinite(Number(window.maisonFacileLocation?.latitude)) && Number.isFinite(Number(window.maisonFacileLocation?.longitude)),
+      latitude: $('pLocationEnabled').checked ? (window.maisonFacileLocation?.latitude ?? null) : null,
+      longitude: $('pLocationEnabled').checked ? (window.maisonFacileLocation?.longitude ?? null) : null,
       price: Number($('pPrice').value),
       rooms: $('pRooms').value || null,
       description: $('pDesc').value.trim(),
@@ -796,6 +834,9 @@ async function saveEdit() {
       transaction: $('pDeal').value,
       city: $('pCity').value.trim(),
       neighborhood: $('pQuartier').value.trim(),
+      location_enabled: $('pLocationEnabled').checked && (window.maisonFacileLocation?.latitude ?? current.latitude) != null && (window.maisonFacileLocation?.longitude ?? current.longitude) != null && Number.isFinite(Number(window.maisonFacileLocation?.latitude ?? current.latitude)) && Number.isFinite(Number(window.maisonFacileLocation?.longitude ?? current.longitude)),
+      latitude: $('pLocationEnabled').checked ? (window.maisonFacileLocation?.latitude ?? current.latitude ?? null) : null,
+      longitude: $('pLocationEnabled').checked ? (window.maisonFacileLocation?.longitude ?? current.longitude ?? null) : null,
       price: Number($('pPrice').value),
       rooms: $('pRooms').value || null,
       description: $('pDesc').value.trim(),
